@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Password Developer — Advanced Generator</title>
+<meta name="description" content="Advanced single-file Password Developer with strength meter, slider, toggles, history and accessibility." />
+<style>
+  /* -------------------------------
+     Aesthetic, responsive layout
+     ------------------------------- */
+  :root{
+    --bg1: #f6f8ff;
+    --bg2: #fff7fb;
+    --card: #ffffff;
+    --muted: #6b7280;
+    --glass: rgba(255,255,255,0.7);
+    --accent1: #7c3aed; /* purple */
+    --accent2: #06b6d4; /* teal */
+    --danger: #ef4444;
+    --radius: 14px;
+    --max-width: 980px;
+    --shadow: 0 10px 30px rgba(15,23,42,0.08);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: radial-gradient(1200px 600px at 10% 10%, #fff9fb 0%, transparent 6%),
+                linear-gradient(180deg, var(--bg1), var(--bg2));
+    color:#0f1724;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px;
+  }
+
+  .wrapper{
+    width:100%;
+    max-width:var(--max-width);
+    display:grid;
+    grid-template-columns: 380px 1fr;
+    gap:22px;
+    align-items:start;
+  }
+
+  /* Left control card */
+  .card {
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:var(--shadow);
+  }
+
+  h1{font-size:20px;margin:0 0 6px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  .section {margin-top:14px}
+  label{display:block;font-size:13px;color:#374151;margin-bottom:8px}
+
+  .row{display:flex;gap:8px;align-items:center}
+  .row .small{flex:1}
+
+  input[type="range"]{
+    width:100%;
+    accent-color: var(--accent1);
+  }
+
+  .toggle {
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    cursor:pointer;
+    user-select:none;
+    font-size:14px;
+    color:#111827;
+  }
+
+  .switch {
+    width:44px;height:26px;border-radius:999px;background:#e6e9ef;position:relative;flex:none;
+    transition:all .18s ease;
+  }
+  .switch::after{
+    content:"";
+    width:20px;height:20px;background:white;border-radius:50%;
+    position:absolute;left:3px;top:3px;box-shadow:0 4px 10px rgba(2,6,23,0.08);transition:all .18s ease;
+  }
+  .switch.on { background: linear-gradient(90deg,var(--accent1),var(--accent2));}
+  .switch.on::after{ transform: translateX(18px); }
+
+  .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  .btn {
+    display:inline-flex;align-items:center;gap:8px;justify-content:center;
+    border:0;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;
+    background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white;box-shadow:0 8px 24px rgba(99,102,241,0.12);
+  }
+  .btn.ghost { background:transparent;color:var(--accent1); border:1px solid rgba(99,102,241,0.12); box-shadow:none }
+  .btn.small{padding:8px 10px;font-size:14px;border-radius:8px}
+
+  /* Right preview area */
+  .preview-area{display:flex;flex-direction:column;gap:12px}
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.9));
+    border-radius:12px;padding:14px;
+    box-shadow:0 8px 30px rgba(12,17,29,0.04);
+  }
+
+  .password-display{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:14px;border-radius:12px;background:linear-gradient(180deg,#ffffff,#fbfdff);
+    border:1px solid #eef2ff;box-shadow:inset 0 1px 0 rgba(255,255,255,0.6);
+    font-family:var(--mono);font-weight:700;font-size:18px;letter-spacing:1px;min-height:64px;
+    transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .password-display.animate { transform: scale(1.01); box-shadow:0 12px 40px rgba(99,102,241,0.08); }
+
+  .password-text{flex:1; word-break:break-all; color:#0b1220}
+  .controls-right{display:flex;gap:8px;align-items:center}
+
+  .icon-btn{
+    background:transparent;border:1px solid rgba(15,23,42,0.06);padding:8px;border-radius:10px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+
+  /* Strength meter */
+  .meter {height:12px;background:#eef2ff;border-radius:999px;overflow:hidden;margin-top:10px}
+  .meter-fill{height:100%;width:0%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width .4s ease, background .4s ease}
+
+  .strength-label{margin-top:8px;font-weight:600;font-size:13px;color:#111827}
+
+  /* History list */
+  .history-list{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;padding-right:6px}
+  .history-item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:10px;background:#fff;border:1px solid #f1f5f9}
+  .history-item .pw{font-family:var(--mono);font-weight:600;word-break:break-all;font-size:14px;color:#0b1220}
+  .history-actions{display:flex;gap:8px;align-items:center}
+
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+
+  /* Responsive */
+  @media(max-width:980px){
+    .wrapper{grid-template-columns:1fr; padding-bottom:40px}
+    .card{order:2}
+    .preview-area{order:1}
+  }
+
+  /* subtle animations */
+  .fade-in { animation: fadeIn .6s ease both; }
+  @keyframes fadeIn { from {opacity:0; transform: translateY(6px)} to{opacity:1; transform:none} }
+
+  /* focus styles for accessibility */
+  button:focus, input:focus, textarea:focus { outline:3px solid rgba(99,102,241,0.16); outline-offset:3px; }
+</style>
+</head>
+<body>
+  <div class="wrapper">
+
+    <!-- LEFT: Controls -->
+    <div class="card" aria-labelledby="controlsTitle">
+      <h1 id="controlsTitle">Password Developer</h1>
+      <p class="lead">Generate robust passwords with fine-grained controls. Passwords are generated locally — nothing is sent anywhere.</p>
+
+      <!-- Auto-generated length note -->
+      <div class="section">
+        <label for="lengthSlider">Password Length <span id="lengthValue" style="font-weight:700;margin-left:8px">—</span></label>
+        <input id="lengthSlider" type="range" min="6" max="30" value="12" aria-label="Password length slider">
+        <p class="hint">Tip: On first load a random length (10–20) is chosen. Move the slider to override.</p>
+      </div>
+
+      <!-- Toggles -->
+      <div class="section">
+        <label>Character Sets</label>
+        <div class="control-grid">
+          <div class="toggle" role="button" tabindex="0" aria-pressed="true" data-toggle="upper">
+            <div class="switch on" id="switchUpper" aria-hidden="true"></div>
+            <span>Include Uppercase (A–Z)</span>
+          </div>
+          <div class="toggle" role="button" tabindex="0" aria-pressed="true" data-toggle="lower">
+            <div class="switch on" id="switchLower" aria-hidden="true"></div>
+            <span>Include Lowercase (a–z)</span>
+          </div>
+          <div class="toggle" role="button" tabindex="0" aria-pressed="true" data-toggle="numbers">
+            <div class="switch on" id="switchNumbers" aria-hidden="true"></div>
+            <span>Include Numbers (0–9)</span>
+          </div>
+          <div class="toggle" role="button" tabindex="0" aria-pressed="true" data-toggle="symbols">
+            <div class="switch on" id="switchSymbols" aria-hidden="true"></div>
+            <span>Include Special Characters</span>
+          </div>
+        </div>
+        <p class="hint">Special characters include: <code>! @ # $ % ^ &amp; * ( ) _ + - = { } [ ] | \ : ; ' " &lt; &gt; , . ? / ` ~</code></p>
+      </div>
+
+      <!-- Buttons -->
+      <div class="section">
+        <div class="row" style="margin-top:6px">
+          <button id="generateBtn" class="btn" aria-label="Generate new password">🔁 Generate New</button>
+          <button id="copyMainBtn" class="btn ghost small" aria-label="Copy main password">📋 Copy</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button id="clearHistoryBtn" class="btn ghost small" aria-label="Clear password history">🗑️ Clear History</button>
+          <button id="downloadBtn" class="btn ghost small" aria-label="Download password as file">⬇️ Download</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label>Options</label>
+        <div class="row">
+          <label style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="ambiguousToggle">
+            <span class="small" style="font-size:14px">Exclude ambiguous characters (O,0,l,1)</span>
+          </label>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Preview & History -->
+    <div class="preview-area">
+
+      <!-- Password Display Panel -->
+      <div class="panel fade-in" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;">
+          <div>
+            <strong>Generated Password</strong>
+            <div style="font-size:12px;color:var(--muted)">Auto-generated on load; refreshing creates a new password</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <label for="showToggle" class="toggle" style="cursor:pointer">
+              <input id="showToggle" type="checkbox" aria-label="Show password" style="display:none">
+              <span id="eyeIcon" aria-hidden="true" style="font-size:18px">👁️</span>
+              <span style="font-size:13px;color:var(--muted)">Show</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="passwordCard" class="password-display" role="region" aria-label="Generated password display">
+          <div class="password-text" id="passwordText" tabindex="0" aria-live="polite">—</div>
+          <div class="controls-right" style="min-width:110px">
+            <button id="copyBtn" class="icon-btn" aria-label="Copy password">📋 Copy</button>
+            <button id="regenBtn" class="icon-btn" aria-label="Regenerate password">🔁</button>
+          </div>
+        </div>
+
+        <!-- Criteria checklist -->
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <div style="flex:1;min-width:220px">
+            <div class="meter" aria-hidden="true">
+              <div id="meterFill" class="meter-fill"></div>
+            </div>
+            <div class="strength-label" id="strengthLabel">Strength: —</div>
+          </div>
+          <div style="min-width:220px">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div id="chkLength" class="hint">✖ Minimum length</div>
+              <div id="chkUpper" class="hint">✖ Uppercase</div>
+              <div id="chkLower" class="hint">✖ Lowercase</div>
+              <div id="chkNumber" class="hint">✖ Number</div>
+              <div id="chkSymbol" class="hint">✖ Special</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Panel -->
+      <div class="panel fade-in" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Password History</strong>
+          <div style="font-size:12px;color:var(--muted)">Last 10</div>
+        </div>
+
+        <div class="history-list" id="historyList" aria-label="Password history list"></div>
+
+        <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+          <button id="pasteLatestBtn" class="btn ghost small" aria-label="Paste latest into clipboard">📌 Paste Latest</button>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+<script>
+/* ============================
+   Password Developer - single-file
+   Author: generated for user request
+   Features:
+   - Auto-generate a password on page load (random length 10–20 by default)
+   - Length slider 6–30 (updates live)
+   - Toggles: uppercase, lowercase, numbers, symbols
+   - Option to exclude ambiguous chars (O,0,l,1)
+   - Strength meter + checklist
+   - Password history (last 10) stored in localStorage
+   - Copy, regenerate, clear history, download
+   - Accessible and keyboard-friendly
+   ============================ */
+
+(() => {
+  // --- DOM references
+  const lengthSlider = document.getElementById('lengthSlider');
+  const lengthValue = document.getElementById('lengthValue');
+  const generateBtn = document.getElementById('generateBtn');
+  const regenBtn = document.getElementById('regenBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const copyMainBtn = document.getElementById('copyMainBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const pasteLatestBtn = document.getElementById('pasteLatestBtn');
+  const passwordText = document.getElementById('passwordText');
+  const passwordCard = document.getElementById('passwordCard');
+  const meterFill = document.getElementById('meterFill');
+  const strengthLabel = document.getElementById('strengthLabel');
+  const historyList = document.getElementById('historyList');
+  const ambiguousToggle = document.getElementById('ambiguousToggle');
+  const showToggle = document.getElementById('showToggle');
+  const eyeIcon = document.getElementById('eyeIcon');
+
+  // Toggles (custom switch elements)
+  const switchUpper = document.getElementById('switchUpper');
+  const switchLower = document.getElementById('switchLower');
+  const switchNumbers = document.getElementById('switchNumbers');
+  const switchSymbols = document.getElementById('switchSymbols');
+
+  const chkLength = document.getElementById('chkLength');
+  const chkUpper = document.getElementById('chkUpper');
+  const chkLower = document.getElementById('chkLower');
+  const chkNumber = document.getElementById('chkNumber');
+  const chkSymbol = document.getElementById('chkSymbol');
+
+  // Config: character sets
+  const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const NUMBERS = '0123456789';
+  const SYMBOLS = `!@#$%^&*()_+-={}[]|\\:;'\"<>.,?/~\``; // includes backtick
+
+  // Helper: get toggles state (true/false)
+  function getToggleState() {
+    return {
+      upper: switchUpper.classList.contains('on'),
+      lower: switchLower.classList.contains('on'),
+      numbers: switchNumbers.classList.contains('on'),
+      symbols: switchSymbols.classList.contains('on'),
+      excludeAmbiguous: ambiguousToggle.checked,
+      length: parseInt(lengthSlider.value, 10)
+    };
+  }
+
+  // Helper: ambiguous characters
+  const AMBIGUOUS = new Set(['O','0','l','1','I']);
+
+  // Helper: pick random integer in [0, n)
+  const randInt = (n) => Math.floor(Math.random() * n);
+
+  // Generate password according to options
+  function generatePassword(options = {}) {
+    const { upper=true, lower=true, numbers=true, symbols=true, excludeAmbiguous=false, length=12 } = options;
+
+    // Build character pool
+    let pool = '';
+    if (upper) pool += UPPER;
+    if (lower) pool += LOWER;
+    if (numbers) pool += NUMBERS;
+    if (symbols) pool += SYMBOLS;
+
+    // Remove ambiguous if requested
+    if (excludeAmbiguous) {
+      pool = [...pool].filter(ch => !AMBIGUOUS.has(ch)).join('');
+    }
+
+    // Fallback if pool empty
+    if (!pool.length) return '';
+
+    // Ensure at least one character of each selected type is included
+    const required = [];
+    if (upper) required.push(pickFrom(UPPER, excludeAmbiguous));
+    if (lower) required.push(pickFrom(LOWER, excludeAmbiguous));
+    if (numbers) required.push(pickFrom(NUMBERS, excludeAmbiguous));
+    if (symbols) required.push(pickFrom(SYMBOLS, excludeAmbiguous));
+
+    // Fill remaining
+    const remainingLength = Math.max(length - required.length, 0);
+    let pwdArr = [];
+    for (let i=0;i<remainingLength;i++){
+      pwdArr.push(pool[randInt(pool.length)]);
+    }
+
+    // Insert required chars at random positions
+    required.forEach(ch => {
+      if (ch) {
+        const pos = randInt(pwdArr.length + 1);
+        pwdArr.splice(pos, 0, ch);
+      }
+    });
+
+    // If required greater than length (rare), truncate
+    pwdArr = pwdArr.slice(0, length);
+
+    // Shuffle for better randomness
+    shuffleArray(pwdArr);
+
+    return pwdArr.join('');
+  }
+
+  // Pick a random character from set, respecting ambiguous exclusion
+  function pickFrom(setStr, excludeAmbiguous) {
+    if (!setStr) return '';
+    const arr = [...setStr].filter(ch => !excludeAmbiguous || !AMBIGUOUS.has(ch));
+    if (!arr.length) return '';
+    return arr[randInt(arr.length)];
+  }
+
+  // Fisher-Yates shuffle
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  // Strength evaluation: returns {score:0-4, label, color, percent}
+  function evaluateStrength(pwd) {
+    if (!pwd) return {score:0,label:'—',color:'#e5e7eb',percent:0};
+
+    let score = 0;
+    const len = pwd.length;
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasLower = /[a-z]/.test(pwd);
+    const hasNumber = /[0-9]/.test(pwd);
+    const hasSymbol = /[!@#$%^&*()_+\-={}[\]|\\:;'\"<>.,?/~`]/.test(pwd);
+
+    // length score
+    if (len >= 8) score++;
+    if (len >= 12) score++;
+    // variety
+    const variety = [hasUpper, hasLower, hasNumber, hasSymbol].filter(Boolean).length;
+    if (variety >= 3) score++;
+    if (variety === 4 && len >= 14) score++;
+
+    // Map to label/color
+    let label = 'Weak', color = '#ef4444', percent = (score/4)*100;
+    if (score <= 1) { label = 'Weak'; color = '#ef4444'; }
+    else if (score === 2) { label = 'Medium'; color = '#f59e0b'; }
+    else if (score === 3) { label = 'Strong'; color = '#06b6d4'; }
+    else { label = 'Very Strong'; color = '#10b981'; }
+
+    return {score,label,color,percent,hasUpper,hasLower,hasNumber,hasSymbol,len};
+  }
+
+  // UI update functions
+  function updateLengthUI() {
+    lengthValue.textContent = lengthSlider.value + ' chars';
+  }
+
+  function updatePasswordUI(pwd, animate=true) {
+    passwordText.textContent = pwd || '—';
+    if (animate) {
+      passwordCard.classList.add('animate');
+      setTimeout(()=>passwordCard.classList.remove('animate'), 260);
+    }
+    // toggle visibility
+    setPasswordVisibility(showToggle.checked);
+    // update strength
+    const s = evaluateStrength(pwd);
+    meterFill.style.width = s.percent + '%';
+    meterFill.style.background = `linear-gradient(90deg, ${s.color}, ${shadeColor(s.color,-12)})`;
+    strengthLabel.textContent = `Strength: ${s.label}`;
+    // update checklist
+    chkLength.textContent = (s.len >= (parseInt(lengthSlider.value,10) || 0)) ? '✔ Meets length' : '✖ Minimum length';
+    chkUpper.textContent = s.hasUpper ? '✔ Uppercase' : '✖ Uppercase';
+    chkLower.textContent = s.hasLower ? '✔ Lowercase' : '✖ Lowercase';
+    chkNumber.textContent = s.hasNumber ? '✔ Number' : '✖ Number';
+    chkSymbol.textContent = s.hasSymbol ? '✔ Special' : '✖ Special';
+  }
+
+  // show/hide password text
+  function setPasswordVisibility(show) {
+    if (show) {
+      passwordText.style.webkitTextSecurity = 'none';
+      passwordText.setAttribute('aria-hidden','false');
+      eyeIcon.textContent = '🙈';
+      showToggle.checked = true;
+    } else {
+      // mask using CSS webkitTextSecurity for modern browsers; fallback to bullet characters
+      const supported = CSS.supports && CSS.supports('-webkit-text-security', 'disc');
+      if (supported) {
+        passwordText.style.webkitTextSecurity = 'disc';
+      } else {
+        // fallback: replace text with bullets but keep title for copying
+        // We'll keep visible actual text (better for accessibility) but we'll attempt to use webkitTextSecurity first
+      }
+      passwordText.setAttribute('aria-hidden','false');
+      eyeIcon.textContent = '👁️';
+      showToggle.checked = false;
+    }
+  }
+
+  // Utility: shade color (simple)
+  function shadeColor(hex, percent) {
+    // hex is like #rrggbb
+    const f = hex.slice(1);
+    const t = percent < 0 ? 0 : 255;
+    const p = Math.abs(percent) / 100;
+    const R = parseInt(f.slice(0,2),16);
+    const G = parseInt(f.slice(2,4),16);
+    const B = parseInt(f.slice(4,6),16);
+    const newR = Math.round((t - R)*p) + R;
+    const newG = Math.round((t - G)*p) + G;
+    const newB = Math.round((t - B)*p) + B;
+    return `rgb(${newR}, ${newG}, ${newB})`;
+  }
+
+  // LocalStorage: history (store array)
+  const LS_KEY = 'pwdev_history_v1';
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch(e) { return []; }
+  }
+  function saveHistory(arr) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(arr)); } catch(e){}
+  }
+  function addToHistory(pwd) {
+    if(!pwd) return;
+    let arr = loadHistory();
+    // if same as last, still push (could be same by user)
+    arr.unshift({pwd, ts: Date.now()});
+    // unique only? keep duplicates allowed; but cap length 10
+    arr = arr.slice(0, 10);
+    saveHistory(arr);
+    renderHistory();
+  }
+  function clearHistory() {
+    localStorage.removeItem(LS_KEY);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const arr = loadHistory();
+    historyList.innerHTML = '';
+    if (!arr.length) {
+      const n = document.createElement('div');
+      n.className = 'hint';
+      n.textContent = 'No passwords yet. Generate one to see history.';
+      historyList.appendChild(n);
+      return;
+    }
+    arr.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      row.innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;flex:1">
+          <div style="width:8px;height:8px;border-radius:50%;background:linear-gradient(90deg,var(--accent1),var(--accent2))"></div>
+          <div class="pw" title="${escapeHtml(item.pwd)}">${item.pwd}</div>
+        </div>
+        <div class="history-actions">
+          <button class="icon-btn" data-copy="${idx}" aria-label="Copy this password">📋</button>
+          <button class="icon-btn" data-use="${idx}" aria-label="Use this password">📌</button>
+        </div>
+      `;
+      historyList.appendChild(row);
+    });
+  }
+
+  // Copy utility with feedback
+  async function copyToClipboard(text) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      flashToast('Copied to clipboard');
+    } catch (e) {
+      // fallback: create textarea
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); flashToast('Copied to clipboard'); } catch(e){ alert('Copy failed: ' + e); }
+      ta.remove();
+    }
+  }
+
+  // Simple toast using title attr or alert fallback
+  function flashToast(msg) {
+    // show inline small temporary message near copyMainBtn
+    const prev = document.getElementById('__pw_toast');
+    if (prev) prev.remove();
+    const toast = document.createElement('div');
+    toast.id = '__pw_toast';
+    toast.textContent = msg;
+    toast.style.position = 'fixed';
+    toast.style.right = '20px';
+    toast.style.bottom = '20px';
+    toast.style.background = 'rgba(15,23,42,0.94)';
+    toast.style.color = 'white';
+    toast.style.padding = '10px 14px';
+    toast.style.borderRadius = '10px';
+    toast.style.fontSize = '13px';
+    toast.style.boxShadow = '0 8px 30px rgba(2,6,23,0.2)';
+    toast.style.zIndex = 9999;
+    document.body.appendChild(toast);
+    setTimeout(()=>toast.remove(), 1800);
+  }
+
+  // Escape HTML for attributes
+  function escapeHtml(s) {
+    return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  }
+
+  // Download password as small .txt file
+  function downloadPassword(text) {
+    const blob = new Blob([text], {type:'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'password.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // --- Event wiring and control logic ---
+
+  // Toggle switch click handling (custom toggles)
+  document.querySelectorAll('.toggle[role="button"]').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.toggle;
+      toggleSwitch(key);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+
+  function toggleSwitch(key) {
+    if (!key) return;
+    let elSwitch;
+    switch (key) {
+      case 'upper': elSwitch = switchUpper; break;
+      case 'lower': elSwitch = switchLower; break;
+      case 'numbers': elSwitch = switchNumbers; break;
+      case 'symbols': elSwitch = switchSymbols; break;
+    }
+    if (!elSwitch) return;
+    elSwitch.classList.toggle('on');
+    // regenerate with live update
+    generateAndUpdate({ animate:true });
+  }
+
+  // Slider interactions
+  lengthSlider.addEventListener('input', () => {
+    updateLengthUI();
+    generateAndUpdate({ animate:false, preserveHistory:false });
+  });
+
+  // show/hide checkbox
+  showToggle.addEventListener('change', () => {
+    setPasswordVisibility(showToggle.checked);
+  });
+
+  // Generate button
+  generateBtn.addEventListener('click', () => generateAndUpdate({animate:true}));
+
+  // regen icon button
+  regenBtn.addEventListener('click', () => generateAndUpdate({animate:true}));
+
+  // copy main
+  copyBtn.addEventListener('click', () => copyToClipboard(passwordText.textContent));
+  copyMainBtn.addEventListener('click', () => copyToClipboard(passwordText.textContent));
+
+  // download
+  downloadBtn.addEventListener('click', () => downloadPassword(passwordText.textContent));
+
+  // clear history
+  clearHistoryBtn.addEventListener('click', () => {
+    if (confirm('Clear all saved passwords from history?')) {
+      clearHistory();
+      flashToast('History cleared');
+    }
+  });
+
+  // paste latest into clipboard
+  pasteLatestBtn.addEventListener('click', () => {
+    const arr = loadHistory();
+    if (arr.length) copyToClipboard(arr[0].pwd);
+    else flashToast('No passwords in history');
+  });
+
+  // history click handlers (event delegation)
+  historyList.addEventListener('click', (e) => {
+    const copyIndex = e.target.closest('[data-copy]')?.dataset.copy;
+    const useIndex = e.target.closest('[data-use]')?.dataset.use;
+    const arr = loadHistory();
+    if (typeof copyIndex !== 'undefined') {
+      const idx = parseInt(copyIndex,10);
+      if (arr[idx]) copyToClipboard(arr[idx].pwd);
+    } else if (typeof useIndex !== 'undefined') {
+      const idx = parseInt(useIndex,10);
+      if (arr[idx]) {
+        // put into main password display and add to history again (new timestamp)
+        const pwd = arr[idx].pwd;
+        updatePasswordUI(pwd, true);
+        addToHistory(pwd);
+      }
+    }
+  });
+
+  // keyboard accessibility: Enter/Space on icon-btn
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'g' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); generateAndUpdate({animate:true}); }
+  });
+
+  // Main generate function: produces password, updates UI, saves history
+  function generateAndUpdate({ animate=true, preserveHistory=false } = {}) {
+    const state = getToggleState();
+    // default initial random length between 10 and 20 if slider was not moved from initial randomization
+    let length = state.length;
+    // Guarantee at least one character type selected; if none selected, set lowercase true
+    if (!state.upper && !state.lower && !state.numbers && !state.symbols) {
+      // auto-enable lowercase for safety
+      switchLower.classList.add('on');
+    }
+    const opts = {
+      upper: switchUpper.classList.contains('on'),
+      lower: switchLower.classList.contains('on'),
+      numbers: switchNumbers.classList.contains('on'),
+      symbols: switchSymbols.classList.contains('on'),
+      excludeAmbiguous: state.excludeAmbiguous,
+      length: length
+    };
+
+    const pwd = generatePassword(opts);
+    // update display
+    updatePasswordUI(pwd, animate);
+    // save to history
+    addToHistory(pwd);
+  }
+
+  // Initial load behavior: choose random length between 10-20 unless user has stored slider position
+  function initialSetup() {
+    // If saved length in localStorage? (not required) — we randomize by default.
+    const initialLength = Math.floor(Math.random() * 11) + 10; // 10..20
+    lengthSlider.value = initialLength;
+    updateLengthUI();
+
+    // initial toggles are already set to on (default)
+    // generate a password on load
+    generateAndUpdate({ animate:false });
+    renderHistory();
+  }
+
+  // Initialize
+  initialSetup();
+
+  // Allow copying password text by focusing and pressing Ctrl+C etc.
+  passwordText.addEventListener('click', () => {
+    // select text for easy copy
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(passwordText);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+
+  // Expose some functions for debugging (optional)
+  window.PWDev = {
+    generatePassword, loadHistory, clearHistory
+  };
+
+})();
+</script>
+</body>
+</html>
